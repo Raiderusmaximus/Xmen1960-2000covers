@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Uncanny Cover Vault</title>
+<!--
+  The Uncanny Cover Vault
+  A personal showcase page for Joe's X-Men comic covers.
+
+  HOW IT WORKS
+  1. Each decade has its own home screen with year buttons and a picture in the middle.
+     The 1960s screen is red with light blue buttons. The 1970s screen is white with red buttons. The 1980s screen is orange with yellow buttons. The 1990s screen is light blue with gold buttons. The 2000s screen is dark blue with magenta buttons.
+     The Annuals button at the bottom opens all the annuals on one page.
+  2. The decade buttons at the bottom of a home screen switch between decades.
+  3. Clicking a year opens that year's covers on a black background, labeled ISSUE 001, ISSUE 002 and so on.
+  4. Clicking a cover opens it big.
+  This is the online, covers-only version for GitHub Pages. The comics stay on Joe's PC.
+
+  HOW TO ADD A NEW COVER
+  1. Put the cover picture in the covers folder, for example covers/X-MEN068.jpg
+  3. Add one line to the ISSUES list below, copying the pattern of the lines already there.
+
+  HOW TO ADD A NEW DECADE
+  Add one block to the DECADES list, copying the 1970s block and changing the colors, picture and years.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    background: #000;
+    color: #fff;
+  }
+
+  /* ---------- Decade home screen ---------- */
+  /* The colors come from the DECADES list in the script, through these variables */
+  #menu {
+    --menu-bg: #802522;
+    --btn-bg: #c2d2e8;
+    --btn-text: #802522;
+    --btn-hover: #e3ecf8;
+    min-height: 100vh;
+    background: var(--menu-bg);
+    display: grid;
+    grid-template-columns: 1fr minmax(260px, 40vw) 1fr;
+    align-items: stretch;
+    position: relative;
+  }
+  .year-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    padding: 4vh 0 12vh;
+  }
+  .year-btn {
+    width: min(180px, 26vw);
+    height: 74px;
+    border: none;
+    border-radius: 12px;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    font-family: inherit;
+    font-size: clamp(28px, 3.4vw, 46px);
+    letter-spacing: 3px;
+    cursor: pointer;
+    box-shadow: 4px 5px 6px rgba(0,0,0,0.45);
+    transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+  .year-btn:hover:not(:disabled) {
+    transform: translateY(-3px) scale(1.04);
+    background: var(--btn-hover);
+    box-shadow: 6px 9px 10px rgba(0,0,0,0.5);
+  }
+  .year-btn:active:not(:disabled) { transform: translateY(1px); }
+  .year-btn:disabled { cursor: default; opacity: 0.85; }
+  .menu-art {
+    background-position: center;
+    background-repeat: no-repeat;
+    min-height: 100vh;
+  }
+
+  /* Decade switch buttons along the bottom */
+  .decade-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .decade-btn {
+    pointer-events: auto;
+    border: 2px solid var(--btn-bg);
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    border-radius: 20px;
+    padding: 7px 18px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+  }
+  .decade-btn.current { background: var(--btn-bg); color: var(--btn-text); }
+  .decade-btn:hover:not(.current) { background: rgba(0,0,0,0.8); }
+
+  /* ---------- Year screen: cover grid ---------- */
+  #year-view { display: none; min-height: 100vh; padding: 28px 40px 60px; }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 30px;
+  }
+  .back-btn {
+    background: #c2d2e8;
+    color: #802522;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .back-btn:hover { background: #e3ecf8; }
+  .year-title { font-size: 40px; letter-spacing: 4px; color: #c2d2e8; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 150px);
+    gap: 36px 46px;
+  }
+  .cover-card {
+    background: none;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    text-align: center;
+    font-family: inherit;
+  }
+  .cover-card img {
+    width: 150px;
+    height: 225px;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .cover-card:hover img {
+    transform: scale(1.06);
+    box-shadow: 0 0 18px rgba(194,210,232,0.7);
+  }
+  .cover-card span {
+    display: block;
+    margin-top: 12px;
+    font-weight: bold;
+    font-size: 17px;
+    letter-spacing: 1px;
+  }
+  .empty-msg { color: #c2d2e8; font-size: 20px; margin-top: 20px; }
+
+  /* ---------- Big cover popup ---------- */
+  #lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 10;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-height: 80vh; max-width: 90vw; box-shadow: 0 0 40px #000; }
+  .lb-buttons { display: flex; gap: 14px; }
+  .lb-buttons a, .lb-buttons button {
+    background: #c2d2e8;
+    color: #802522;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  /* ---------- Phones and narrow windows ---------- */
+  @media (max-width: 700px) {
+    #menu { grid-template-columns: 1fr 1fr; }
+    .menu-art { grid-column: 1 / span 2; grid-row: 1; min-height: 50vh; }
+    #year-view { padding: 20px; }
+    .grid { justify-content: center; }
+    .decade-bar { position: static; grid-column: 1 / span 2; padding: 10px 0 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Decade home screen -->
+<div id="menu">
+  <div class="year-col" id="left-col"></div>
+  <div class="menu-art" id="menu-art" role="img"></div>
+  <div class="year-col" id="right-col"></div>
+  <div class="decade-bar" id="decade-bar"></div>
+</div>
+
+<!-- Year screen -->
+<div id="year-view">
+  <div class="top-bar">
+    <button class="back-btn" id="back-btn">Back to Years</button>
+    <h1 class="year-title" id="year-title"></h1>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- Big cover popup -->
+<div id="lightbox" onclick="if (event.target === this) closeCover()">
+  <img id="lb-img" alt="">
+  <div class="lb-buttons">
+    <button onclick="closeCover()">Close</button>
+  </div>
+</div>
+
+<script>
+  // ============================================================
+  // ISSUES LIST: add one line per comic you have.
+  // year  = the year it came out, or "Annuals" for the annuals page
+  // issue = the issue number
+  // label = the text under the cover, like ISSUE 001 or GSX-MEN 001
+  // cover = the picture file in the covers folder
+  // comic = the PDF name, kept for the PC version; this online version does not use it
+  // ============================================================
+  const ISSUES = [
+    { year: 1963, issue: "001", label: "ISSUE 001", cover: "covers/X-MEN001.jpg", comic: "comics/X-MEN001.pdf" },
+    { year: 1963, issue: "002", label: "ISSUE 002", cover: "covers/X-MEN002.jpg", comic: "comics/X-MEN002.pdf" },
+    { year: 1964, issue: "003", label: "ISSUE 003", cover: "covers/X-MEN003.jpg", comic: "comics/X-MEN003.pdf" },
+    { year: 1964, issue: "004", label: "ISSUE 004", cover: "covers/X-MEN004.jpg", comic: "comics/X-MEN004.pdf" },
+    { year: 1964, issue: "005", label: "ISSUE 005", cover: "covers/X-MEN005.jpg", comic: "comics/X-MEN005.pdf" },
+    { year: 1964, issue: "006", label: "ISSUE 006", cover: "covers/X-MEN006.jpg", comic: "comics/X-MEN006.pdf" },
+    { year: 1964, issue: "007", label: "ISSUE 007", cover: "covers/X-MEN007.jpg", comic: "comics/X-MEN007.pdf" },
+    { year: 1964, issue: "008", label: "ISSUE 008", cover: "covers/X-MEN008.jpg", comic: "comics/X-MEN008.pdf" },
+    { year: 1965, issue: "009", label: "ISSUE 009", cover: "covers/X-MEN009.jpg", comic: "comics/X-MEN009.pdf" },
+    { year: 1965, issue: "010", label: "ISSUE 010", cover: "covers/X-MEN010.jpg", comic: "comics/X-MEN010.pdf" },
+    { year: 1965, issue: "011", label: "ISSUE 011", cover: "covers/X-MEN011.jpg", comic: "comics/X-MEN011.pdf" },
+    { year: 1965, issue: "012", label: "ISSUE 012", cover: "covers/X-MEN012.jpg", comic: "comics/X-MEN012.pdf" },
+    { year: 1965, issue: "013", label: "ISSUE 013", cover: "covers/X-MEN013.jpg", comic: "comics/X-MEN013.pdf" },
+    { year: 1965, issue: "014", label: "ISSUE 014", cover: "covers/X-MEN014.jpg", comic: "comics/X-MEN014.pdf" },
+    { year: 1965, issue: "015", label: "ISSUE 015", cover: "covers/X-MEN015.jpg", comic: "comics/X-MEN015.pdf" },
+    { year: 1966, issue: "016", label: "ISSUE 016", cover: "covers/X-MEN016.jpg", comic: "comics/X-MEN016.pdf" },
+    { year: 1966, issue: "017", label: "ISSUE 017", cover: "covers/X-MEN017.jpg", comic: "comics/X-MEN017.pdf" },
+    { year: 1966, issue: "018", label: "ISSUE 018", cover: "covers/X-MEN018.jpg", comic: "comics/X-MEN018.pdf" },
+    { year: 1966, issue: "019", label: "ISSUE 019", cover: "covers/X-MEN019.jpg", comic: "comics/X-MEN019.pdf" },
+    { year: 1966, issue: "020", label: "ISSUE 020", cover: "covers/X-MEN020.jpg", comic: "comics/X-MEN020.pdf" },
+    { year: 1966, issue: "021", label: "ISSUE 021", cover: "covers/X-MEN021.jpg", comic: "comics/X-MEN021.pdf" },
+    { year: 1966, issue: "022", label: "ISSUE 022", cover: "covers/X-MEN022.jpg", comic: "comics/X-MEN022.pdf" },
+    { year: 1966, issue: "023", label: "ISSUE 023", cover: "covers/X-MEN023.jpg", comic: "comics/X-MEN023.pdf" },
+    { year: 1966, issue: "024", label: "ISSUE 024", cover: "covers/X-MEN024.jpg", comic: "comics/X-MEN024.pdf" },
+    { year: 1966, issue: "025", label: "ISSUE 025", cover: "covers/X-MEN025.jpg", comic: "comics/X-MEN025.pdf" },
+    { year: 1966, issue: "026", label: "ISSUE 026", cover: "covers/X-MEN026.jpg", comic: "comics/X-MEN026.pdf" },
+    { year: 1966, issue: "027", label: "ISSUE 027", cover: "covers/X-MEN027.jpg", comic: "comics/X-MEN027.pdf" },
+    { year: 1967, issue: "028", label: "ISSUE 028", cover: "covers/X-MEN028.jpg", comic: "comics/X-MEN028.pdf" },
+    { year: 1967, issue: "029", label: "ISSUE 029", cover: "covers/X-MEN029.jpg", comic: "comics/X-MEN029.pdf" },
+    { year: 1967, issue: "030", label: "ISSUE 030", cover: "covers/X-MEN030.jpg", comic: "comics/X-MEN030.pdf" },
+    { year: 1967, issue: "031", label: "ISSUE 031", cover: "covers/X-MEN031.jpg", comic: "comics/X-MEN031.pdf" },
+    { year: 1967, issue: "032", label: "ISSUE 032", cover: "covers/X-MEN032.jpg", comic: "comics/X-MEN032.pdf" },
+    { year: 1967, issue: "033", label: "ISSUE 033", cover: "covers/X-MEN033.jpg", comic: "comics/X-MEN033.pdf" },
+    { year: 1967, issue: "034", label: "ISSUE 034", cover: "covers/X-MEN034.jpg", comic: "comics/X-MEN034.pdf" },
+    { year: 1967, issue: "035", label: "ISSUE 035", cover: "covers/X-MEN035.jpg", comic: "comics/X-MEN035.pdf" },
+    { year: 1967, issue: "036", label: "ISSUE 036", cover: "covers/X-MEN036.jpg", comic: "comics/X-MEN036.pdf" },
+    { year: 1967, issue: "037", label: "ISSUE 037", cover: "covers/X-MEN037.jpg", comic: "comics/X-MEN037.pdf" },
+    { year: 1967, issue: "038", label: "ISSUE 038", cover: "covers/X-MEN038.jpg", comic: "comics/X-MEN038.pdf" },
+    { year: 1967, issue: "039", label: "ISSUE 039", cover: "covers/X-MEN039.jpg", comic: "comics/X-MEN039.pdf" },
+    { year: 1968, issue: "040", label: "ISSUE 040", cover: "covers/X-MEN040.jpg", comic: "comics/X-MEN040.pdf" },
+    { year: 1968, issue: "041", label: "ISSUE 041", cover: "covers/X-MEN041.jpg", comic: "comics/X-MEN041.pdf" },
+    { year: 1968, issue: "042", label: "ISSUE 042", cover: "covers/X-MEN042.jpg", comic: "comics/X-MEN042.pdf" },
+    { year: 1968, issue: "043", label: "ISSUE 043", cover: "covers/X-MEN043.jpg", comic: "comics/X-MEN043.pdf" },
+    { year: 1968, issue: "044", label: "ISSUE 044", cover: "covers/X-MEN044.jpg", comic: "comics/X-MEN044.pdf" },
+    { year: 1968, issue: "045", label: "ISSUE 045", cover: "covers/X-MEN045.jpg", comic: "comics/X-MEN045.pdf" },
+    { year: 1968, issue: "046", label: "ISSUE 046", cover: "covers/X-MEN046.jpg", comic: "comics/X-MEN046.pdf" },
+    { year: 1968, issue: "047", label: "ISSUE 047", cover: "covers/X-MEN047.jpg", comic: "comics/X-MEN047.pdf" },
+    { year: 1968, issue: "048", label: "ISSUE 048", cover: "covers/X-MEN048.jpg", comic: "comics/X-MEN048.pdf" },
+    { year: 1968, issue: "049", label: "ISSUE 049", cover: "covers/X-MEN049.jpg", comic: "comics/X-MEN049.pdf" },
+    { year: 1968, issue: "050", label: "ISSUE 050", cover: "covers/X-MEN050.jpg", comic: "comics/X-MEN050.pdf" },
+    { year: 1968, issue: "051", label: "ISSUE 051", cover: "covers/X-MEN051.jpg", comic: "comics/X-MEN051.pdf" },
+    { year: 1969, issue: "052", label: "ISSUE 052", cover: "covers/X-MEN052.jpg", comic: "comics/X-MEN052.pdf" },
+    { year: 1969, issue: "053", label: "ISSUE 053", cover: "covers/X-MEN053.jpg", comic: "comics/X-MEN053.pdf" },
+    { year: 1969, issue: "054", label: "ISSUE 054", cover: "covers/X-MEN054.jpg", comic: "comics/X-MEN054.pdf" },
+    { year: 1969, issue: "055", label: "ISSUE 055", cover: "covers/X-MEN055.jpg", comic: "comics/X-MEN055.pdf" },
+    { year: 1969, issue: "056", label: "ISSUE 056", cover: "covers/X-MEN056.jpg", comic: "comics/X-MEN056.pdf" },
+    { year: 1969, issue: "057", label: "ISSUE 057", cover: "covers/X-MEN057.jpg", comic: "comics/X-MEN057.pdf" },
+    { year: 1969, issue: "058", label: "ISSUE 058", cover: "covers/X-MEN058.jpg", comic: "comics/X-MEN058.pdf" },
+    { year: 1969, issue: "059", label: "ISSUE 059", cover: "covers/X-MEN059.jpg", comic: "comics/X-MEN059.pdf" },
+    { year: 1969, issue: "060", label: "ISSUE 060", cover: "covers/X-MEN060.jpg", comic: "comics/X-MEN060.pdf" },
+    { year: 1969, issue: "061", label: "ISSUE 061", cover: "covers/X-MEN061.jpg", comic: "comics/X-MEN061.pdf" },
+    { year: 1969, issue: "062", label: "ISSUE 062", cover: "covers/X-MEN062.jpg", comic: "comics/X-MEN062.pdf" },
+    { year: 1969, issue: "063", label: "ISSUE 063", cover: "covers/X-MEN063.jpg", comic: "comics/X-MEN063.pdf" },
+    { year: 1970, issue: "064", label: "ISSUE 064", cover: "covers/X-MEN064.jpg", comic: "comics/X-MEN064.pdf" },
+    { year: 1970, issue: "065", label: "ISSUE 065", cover: "covers/X-MEN065.jpg", comic: "comics/X-MEN065.pdf" },
+    { year: 1970, issue: "066", label: "ISSUE 066", cover: "covers/X-MEN066.jpg", comic: "comics/X-MEN066.pdf" },
+    { year: 1970, issue: "067", label: "ISSUE 067", cover: "covers/X-MEN067.jpg", comic: "comics/X-MEN067.pdf" },
+    { year: 1971, issue: "068", label: "ISSUE 068", cover: "covers/X-MEN068.jpg", comic: "comics/X-MEN068.pdf" },
+    { year: 1971, issue: "069", label: "ISSUE 069", cover: "covers/X-MEN069.jpg", comic: "comics/X-MEN069.pdf" },
+    { year: 1971, issue: "070", label: "ISSUE 070", cover: "covers/X-MEN070.jpg", comic: "comics/X-MEN070.pdf" },
+    { year: 1971, issue: "071", label: "ISSUE 071", cover: "covers/X-MEN071.jpg", comic: "comics/X-MEN071.pdf" },
+    { year: 1971, issue: "072", label: "ISSUE 072", cover: "covers/X-MEN072.jpg", comic: "comics/X-MEN072.pdf" },
+    { year: 1971, issue: "073", label: "ISSUE 073", cover: "covers/X-MEN073.jpg", comic: "comics/X-MEN073.pdf" },
+    { year: 1972, issue: "074", label: "ISSUE 074", cover: "covers/X-MEN074.jpg", comic: "comics/X-MEN074.pdf" },
+    { year: 1972, issue: "075", label: "ISSUE 075", cover: "covers/X-MEN075.jpg", comic: "comics/X-MEN075.pdf" },
+    { year: 1972, issue: "076", label: "ISSUE 076", cover: "covers/X-MEN076.jpg", comic: "comics/X-MEN076.pdf" },
+    { year: 1972, issue: "077", label: "ISSUE 077", cover: "covers/X-MEN077.jpg", comic: "comics/X-MEN077.pdf" },
+    { year: 1972, issue: "078", label: "ISSUE 078", cover: "covers/X-MEN078.jpg", comic: "comics/X-MEN078.pdf" },
+    { year: 1972, issue: "079", label: "ISSUE 079", cover: "covers/X-MEN079.jpg", comic: "comics/X-MEN079.pdf" },
+    { year: 1973, issue: "080", label: "ISSUE 080", cover: "covers/X-MEN080.jpg", comic: "comics/X-MEN080.pdf" },
+    { year: 1973, issue: "081", label: "ISSUE 081", cover: "covers/X-MEN081.jpg", comic: "comics/X-MEN081.pdf" },
+    { year: 1973, issue: "082", label: "ISSUE 082", cover: "covers/X-MEN082.jpg", comic: "comics/X-MEN082.pdf" },
+    { year: 1973, issue: "083", label: "ISSUE 083", cover: "covers/X-MEN083.jpg", comic: "comics/X-MEN083.pdf" },
+    { year: 1973, issue: "084", label: "ISSUE 084", cover: "covers/X-MEN084.jpg", comic: "comics/X-MEN084.pdf" },
+    { year: 1973, issue: "085", label: "ISSUE 085", cover: "covers/X-MEN085.jpg", comic: "comics/X-MEN085.pdf" },
+    { year: 1974, issue: "086", label: "ISSUE 086", cover: "covers/X-MEN086.jpg", comic: "comics/X-MEN086.pdf" },
+    { year: 1974, issue: "087", label: "ISSUE 087", cover: "covers/X-MEN087.jpg", comic: "comics/X-MEN087.pdf" },
+    { year: 1974, issue: "088", label: "ISSUE 088", cover: "covers/X-MEN088.jpg", comic: "comics/X-MEN088.pdf" },
+    { year: 1974, issue: "089", label: "ISSUE 089", cover: "covers/X-MEN089.jpg", comic: "comics/X-MEN089.pdf" },
+    { year: 1974, issue: "090", label: "ISSUE 090", cover: "covers/X-MEN090.jpg", comic: "comics/X-MEN090.pdf" },
+    { year: 1974, issue: "091", label: "ISSUE 091", cover: "covers/X-MEN091.jpg", comic: "comics/X-MEN091.pdf" },
+    { year: 1975, issue: "092", label: "ISSUE 092", cover: "covers/X-MEN092.jpg", comic: "comics/X-MEN092.pdf" },
+    { year: 1975, issue: "093", label: "ISSUE 093", cover: "covers/X-MEN093.jpg", comic: "comics/X-MEN093.pdf" },
+    { year: 1975, issue: "001", label: "GSX-MEN 001", cover: "covers/GSXM001.jpg", comic: "comics/GSXM001.pdf" },
+    { year: 1975, issue: "094", label: "ISSUE 094", cover: "covers/X-MEN094.jpg", comic: "comics/X-MEN094.pdf" },
+    { year: 1975, issue: "095", label: "ISSUE 095", cover: "covers/X-MEN095.jpg", comic: "comics/X-MEN095.pdf" },
+    { year: 1975, issue: "096", label: "ISSUE 096", cover: "covers/X-MEN096.jpg", comic: "comics/X-MEN096.pdf" },
+    { year: 1976, issue: "097", label: "ISSUE 097", cover: "covers/X-MEN097.jpg", comic: "comics/X-MEN097.pdf" },
+    { year: 1976, issue: "098", label: "ISSUE 098", cover: "covers/X-MEN098.jpg", comic: "comics/X-MEN098.pdf" },
+    { year: 1976, issue: "099", label: "ISSUE 099", cover: "covers/X-MEN099.jpg", comic: "comics/X-MEN099.pdf" },
+    { year: 1976, issue: "100", label: "ISSUE 100", cover: "covers/X-MEN100.jpg", comic: "comics/X-MEN100.pdf" },
+    { year: 1976, issue: "101", label: "ISSUE 101", cover: "covers/X-MEN101.jpg", comic: "comics/X-MEN101.pdf" },
+    { year: 1976, issue: "102", label: "ISSUE 102", cover: "covers/X-MEN102.jpg", comic: "comics/X-MEN102.pdf" },
+    { year: 1977, issue: "103", label: "ISSUE 103", cover: "covers/X-MEN103.jpg", comic: "comics/X-MEN103.pdf" },
+    { year: 1977, issue: "104", label: "ISSUE 104", cover: "covers/X-MEN104.jpg", comic: "comics/X-MEN104.pdf" },
+    { year: 1977, issue: "105", label: "ISSUE 105", cover: "covers/X-MEN105.jpg", comic: "comics/X-MEN105.pdf" },
+    { year: 1977, issue: "106", label: "ISSUE 106", cover: "covers/X-MEN106.jpg", comic: "comics/X-MEN106.pdf" },
+    { year: 1977, issue: "107", label: "ISSUE 107", cover: "covers/X-MEN107.jpg", comic: "comics/X-MEN107.pdf" },
+    { year: 1977, issue: "108", label: "ISSUE 108", cover: "covers/X-MEN108.jpg", comic: "comics/X-MEN108.pdf" },
+    { year: 1978, issue: "109", label: "ISSUE 109", cover: "covers/X-MEN109.jpg", comic: "comics/X-MEN109.pdf" },
+    { year: 1978, issue: "110", label: "ISSUE 110", cover: "covers/X-MEN110.jpg", comic: "comics/X-MEN110.pdf" },
+    { year: 1978, issue: "111", label: "ISSUE 111", cover: "covers/X-MEN111.jpg", comic: "comics/X-MEN111.pdf" },
+    { year: 1978, issue: "112", label: "ISSUE 112", cover: "covers/X-MEN112.jpg", comic: "comics/X-MEN112.pdf" },
+    { year: 1978, issue: "113", label: "ISSUE 113", cover: "covers/X-MEN113.jpg", comic: "comics/X-MEN113.pdf" },
+    { year: 1978, issue: "114", label: "ISSUE 114", cover: "covers/X-MEN114.jpg", comic: "comics/X-MEN114.pdf" },
+    { year: 1978, issue: "115", label: "ISSUE 115", cover: "covers/X-MEN115.jpg", comic: "comics/X-MEN115.pdf" },
+    { year: 1978, issue: "116", label: "ISSUE 116", cover: "covers/X-MEN116.jpg", comic: "comics/X-MEN116.pdf" },
+    { year: 1979, issue: "117", label: "ISSUE 117", cover: "covers/X-MEN117.jpg", comic: "comics/X-MEN117.pdf" },
+    { year: 1979, issue: "118", label: "ISSUE 118", cover: "covers/X-MEN118.jpg", comic: "comics/X-MEN118.pdf" },
+    { year: 1979, issue: "119", label: "ISSUE 119", cover: "covers/X-MEN119.jpg", comic: "comics/X-MEN119.pdf" },
+    { year: 1979, issue: "120", label: "ISSUE 120", cover: "covers/X-MEN120.jpg", comic: "comics/X-MEN120.pdf" },
+    { year: 1979, issue: "121", label: "ISSUE 121", cover: "covers/X-MEN121.jpg", comic: "comics/X-MEN121.pdf" },
+    { year: 1979, issue: "122", label: "ISSUE 122", cover: "covers/X-MEN122.jpg", comic: "comics/X-MEN122.pdf" },
+    { year: 1979, issue: "123", label: "ISSUE 123", cover: "covers/X-MEN123.jpg", comic: "comics/X-MEN123.pdf" },
+    { year: 1979, issue: "124", label: "ISSUE 124", cover: "covers/X-MEN124.jpg", comic: "comics/X-MEN124.pdf" },
+    { year: 1979, issue: "125", label: "ISSUE 125", cover: "covers/X-MEN125.jpg", comic: "comics/X-MEN125.pdf" },
+    { year: 1979, issue: "126", label: "ISSUE 126", cover: "covers/X-MEN126.jpg", comic: "comics/X-MEN126.pdf" },
+    { year: 1979, issue: "127", label: "ISSUE 127", cover: "covers/X-MEN127.jpg", comic: "comics/X-MEN127.pdf" },
+    { year: 1979, issue: "128", label: "ISSUE 128", cover: "covers/X-MEN128.jpg", comic: "comics/X-MEN128.pdf" },
+    { year: 1980, issue: "129", label: "ISSUE 129", cover: "covers/X-MEN129.jpg", comic: "comics/X-MEN129.pdf" },
+    { year: 1980, issue: "130", label: "ISSUE 130", cover: "covers/X-MEN130.jpg", comic: "comics/X-MEN130.pdf" },
+    { year: 1980, issue: "131", label: "ISSUE 131", cover: "covers/X-MEN131.jpg", comic: "comics/X-MEN131.pdf" },
+    { year: 1980, issue: "132", label: "ISSUE 132", cover: "covers/X-MEN132.jpg", comic: "comics/X-MEN132.pdf" },
+    { year: 1980, issue: "133", label: "ISSUE 133", cover: "covers/X-MEN133.jpg", comic: "comics/X-MEN133.pdf" },
+    { year: 1980, issue: "134", label: "ISSUE 134", cover: "covers/X-MEN134.jpg", comic: "comics/X-MEN134.pdf" },
+    { year: 1980, issue: "135", label: "ISSUE 135", cover: "covers/X-MEN135.jpg", comic: "comics/X-MEN135.pdf" },
+    { year: 1980, issue: "136", label: "ISSUE 136", cover: "covers/X-MEN136.jpg", comic: "comics/X-MEN136.pdf" },
+    { year: 1980, issue: "137", label: "ISSUE 137", cover: "covers/X-MEN137.jpg", comic: "comics/X-MEN137.pdf" },
+    { year: 1980, issue: "138", label: "ISSUE 138", cover: "covers/X-MEN138.jpg", comic: "comics/X-MEN138.pdf" },
+    { year: 1980, issue: "139", label: "ISSUE 139", cover: "covers/X-MEN139.jpg", comic: "comics/X-MEN139.pdf" },
+    { year: 1980, issue: "140", label: "ISSUE 140", cover: "covers/X-MEN140.jpg", comic: "comics/X-MEN140.pdf" },
+    { year: 1981, issue: "141", label: "ISSUE 141", cover: "covers/X-MEN141.jpg", comic: "comics/X-MEN141.pdf" },
+    { year: 1981, issue: "142", label: "ISSUE 142", cover: "covers/X-MEN142.jpg", comic: "comics/X-MEN142.pdf" },
+    { year: 1981, issue: "143", label: "ISSUE 143", cover: "covers/X-MEN143.jpg", comic: "comics/X-MEN143.pdf" },
+    { year: 1981, issue: "144", label: "ISSUE 144", cover: "covers/X-MEN144.jpg", comic: "comics/X-MEN144.pdf" },
+    { year: 1981, issue: "145", label: "ISSUE 145", cover: "covers/X-MEN145.jpg", comic: "comics/X-MEN145.pdf" },
+    { year: 1981, issue: "146", label: "ISSUE 146", cover: "covers/X-MEN146.jpg", comic: "comics/X-MEN146.pdf" },
+    { year: 1981, issue: "147", label: "ISSUE 147", cover: "covers/X-MEN147.jpg", comic: "comics/X-MEN147.pdf" },
+    { year: 1981, issue: "148", label: "ISSUE 148", cover: "covers/X-MEN148.jpg", comic: "comics/X-MEN148.pdf" },
+    { year: 1981, issue: "149", label: "ISSUE 149", cover: "covers/X-MEN149.jpg", comic: "comics/X-MEN149.pdf" },
+    { year: 1981, issue: "150", label: "ISSUE 150", cover: "covers/X-MEN150.jpg", comic: "comics/X-MEN150.pdf" },
+    { year: 1981, issue: "151", label: "ISSUE 151", cover: "covers/X-MEN151.jpg", comic: "comics/X-MEN151.pdf" },
+    { year: 1981, issue: "152", label: "ISSUE 152", cover: "covers/X-MEN152.jpg", comic: "comics/X-MEN152.pdf" },
+    { year: 1982, issue: "153", label: "ISSUE 153", cover: "covers/X-MEN153.jpg", comic: "comics/X-MEN153.pdf" },
+    { year: 1982, issue: "154", label: "ISSUE 154", cover: "covers/X-MEN154.jpg", comic: "comics/X-MEN154.pdf" },
+    { year: 1982, issue: "155", label: "ISSUE 155", cover: "covers/X-MEN155.jpg", comic: "comics/X-MEN155.pdf" },
+    { year: 1982, issue: "156", label: "ISSUE 156", cover: "covers/X-MEN156.jpg", comic: "comics/X-MEN156.pdf" },
+    { year: 1982, issue: "157", label: "ISSUE 157", cover: "covers/X-MEN157.jpg", comic: "comics/X-MEN157.pdf" },
+    { year: 1982, issue: "158", label: "ISSUE 158", cover: "covers/X-MEN158.jpg", comic: "comics/X-MEN158.pdf" },
+    { year: 1982, issue: "159", label: "ISSUE 159", cover: "covers/X-MEN159.jpg", comic: "comics/X-MEN159.pdf" },
+    { year: 1982, issue: "160", label: "ISSUE 160", cover: "covers/X-MEN160.jpg", comic: "comics/X-MEN160.pdf" },
+    { year: 1982, issue: "161", label: "ISSUE 161", cover: "covers/X-MEN161.jpg", comic: "comics/X-MEN161.pdf" },
+    { year: 1982, issue: "162", label: "ISSUE 162", cover: "covers/X-MEN162.jpg", comic: "comics/X-MEN162.pdf" },
+    { year: 1982, issue: "163", label: "ISSUE 163", cover: "covers/X-MEN163.jpg", comic: "comics/X-MEN163.pdf" },
+    { year: 1982, issue: "164", label: "ISSUE 164", cover: "covers/X-MEN164.jpg", comic: "comics/X-MEN164.pdf" },
+    { year: 1983, issue: "165", label: "ISSUE 165", cover: "covers/X-MEN165.jpg", comic: "comics/X-MEN165.pdf" },
+    { year: 1983, issue: "166", label: "ISSUE 166", cover: "covers/X-MEN166.jpg", comic: "comics/X-MEN166.pdf" },
+    { year: 1983, issue: "167", label: "ISSUE 167", cover: "covers/X-MEN167.jpg", comic: "comics/X-MEN167.pdf" },
+    { year: 1983, issue: "168", label: "ISSUE 168", cover: "covers/X-MEN168.jpg", comic: "comics/X-MEN168.pdf" },
+    { year: 1983, issue: "169", label: "ISSUE 169", cover: "covers/X-MEN169.jpg", comic: "comics/X-MEN169.pdf" },
+    { year: 1983, issue: "170", label: "ISSUE 170", cover: "covers/X-MEN170.jpg", comic: "comics/X-MEN170.pdf" },
+    { year: 1983, issue: "171", label: "ISSUE 171", cover: "covers/X-MEN171.jpg", comic: "comics/X-MEN171.pdf" },
+    { year: 1983, issue: "172", label: "ISSUE 172", cover: "covers/X-MEN172.jpg", comic: "comics/X-MEN172.pdf" },
+    { year: 1983, issue: "173", label: "ISSUE 173", cover: "covers/X-MEN173.jpg", comic: "comics/X-MEN173.pdf" },
+    { year: 1983, issue: "174", label: "ISSUE 174", cover: "covers/X-MEN174.jpg", comic: "comics/X-MEN174.pdf" },
+    { year: 1983, issue: "175", label: "ISSUE 175", cover: "covers/X-MEN175.jpg", comic: "comics/X-MEN175.pdf" },
+    { year: 1983, issue: "176", label: "ISSUE 176", cover: "covers/X-MEN176.jpg", comic: "comics/X-MEN176.pdf" },
+    { year: 1984, issue: "177", label: "ISSUE 177", cover: "covers/X-MEN177.jpg", comic: "comics/X-MEN177.pdf" },
+    { year: 1984, issue: "178", label: "ISSUE 178", cover: "covers/X-MEN178.jpg", comic: "comics/X-MEN178.pdf" },
+    { year: 1984, issue: "179", label: "ISSUE 179", cover: "covers/X-MEN179.jpg", comic: "comics/X-MEN179.pdf" },
+    { year: 1984, issue: "180", label: "ISSUE 180", cover: "covers/X-MEN180.jpg", comic: "comics/X-MEN180.pdf" },
+    { year: 1984, issue: "181", label: "ISSUE 181", cover: "covers/X-MEN181.jpg", comic: "comics/X-MEN181.pdf" },
+    { year: 1984, issue: "182", label: "ISSUE 182", cover: "covers/X-MEN182.jpg", comic: "comics/X-MEN182.pdf" },
+    { year: 1984, issue: "183", label: "ISSUE 183", cover: "covers/X-MEN183.jpg", comic: "comics/X-MEN183.pdf" },
+    { year: 1984, issue: "184", label: "ISSUE 184", cover: "covers/X-MEN184.jpg", comic: "comics/X-MEN184.pdf" },
+    { year: 1984, issue: "185", label: "ISSUE 185", cover: "covers/X-MEN185.jpg", comic: "comics/X-MEN185.pdf" },
+    { year: 1984, issue: "186", label: "ISSUE 186", cover: "covers/X-MEN186.jpg", comic: "comics/X-MEN186.pdf" },
+    { year: 1984, issue: "187", label: "ISSUE 187", cover: "covers/X-MEN187.jpg", comic: "comics/X-MEN187.pdf" },
+    { year: 1984, issue: "188", label: "ISSUE 188", cover: "covers/X-MEN188.jpg", comic: "comics/X-MEN188.pdf" },
+    { year: 1985, issue: "189", label: "ISSUE 189", cover: "covers/X-MEN189.jpg", comic: "comics/X-MEN189.pdf" },
+    { year: 1985, issue: "190", label: "ISSUE 190", cover: "covers/X-MEN190.jpg", comic: "comics/X-MEN190.pdf" },
+    { year: 1985, issue: "191", label: "ISSUE 191", cover: "covers/X-MEN191.jpg", comic: "comics/X-MEN191.pdf" },
+    { year: 1985, issue: "192", label: "ISSUE 192", cover: "covers/X-MEN192.jpg", comic: "comics/X-MEN192.pdf" },
+    { year: 1985, issue: "193", label: "ISSUE 193", cover: "covers/X-MEN193.jpg", comic: "comics/X-MEN193.pdf" },
+    { year: 1985, issue: "194", label: "ISSUE 194", cover: "covers/X-MEN194.jpg", comic: "comics/X-MEN194.pdf" },
+    { year: 1985, issue: "195", label: "ISSUE 195", cover: "covers/X-MEN195.jpg", comic: "comics/X-MEN195.pdf" },
+    { year: 1985, issue: "196", label: "ISSUE 196", cover: "covers/X-MEN196.jpg", comic: "comics/X-MEN196.pdf" },
+    { year: 1985, issue: "197", label: "ISSUE 197", cover: "covers/X-MEN197.jpg", comic: "comics/X-MEN197.pdf" },
+    { year: 1985, issue: "198", label: "ISSUE 198", cover: "covers/X-MEN198.jpg", comic: "comics/X-MEN198.pdf" },
+    { year: 1985, issue: "199", label: "ISSUE 199", cover: "covers/X-MEN199.jpg", comic: "comics/X-MEN199.pdf" },
+    { year: 1985, issue: "200", label: "ISSUE 200", cover: "covers/X-MEN200.jpg", comic: "comics/X-MEN200.pdf" },
+    { year: 1986, issue: "201", label: "ISSUE 201", cover: "covers/X-MEN201.jpg", comic: "comics/X-MEN201.pdf" },
+    { year: 1986, issue: "202", label: "ISSUE 202", cover: "covers/X-MEN202.jpg", comic: "comics/X-MEN202.pdf" },
+    { year: 1986, issue: "203", label: "ISSUE 203", cover: "covers/X-MEN203.jpg", comic: "comics/X-MEN203.pdf" },
+    { year: 1986, issue: "204", label: "ISSUE 204", cover: "covers/X-MEN204.jpg", comic: "comics/X-MEN204.pdf" },
+    { year: 1986, issue: "205", label: "ISSUE 205", cover: "covers/X-MEN205.jpg", comic: "comics/X-MEN205.pdf" },
+    { year: 1986, issue: "206", label: "ISSUE 206", cover: "covers/X-MEN206.jpg", comic: "comics/X-MEN206.pdf" },
+    { year: 1986, issue: "207", label: "ISSUE 207", cover: "covers/X-MEN207.jpg", comic: "comics/X-MEN207.pdf" },
+    { year: 1986, issue: "208", label: "ISSUE 208", cover: "covers/X-MEN208.jpg", comic: "comics/X-MEN208.pdf" },
+    { year: 1986, issue: "209", label: "ISSUE 209", cover: "covers/X-MEN209.jpg", comic: "comics/X-MEN209.pdf" },
+    { year: 1986, issue: "210", label: "ISSUE 210", cover: "covers/X-MEN210.jpg", comic: "comics/X-MEN210.pdf" },
+    { year: 1986, issue: "211", label: "ISSUE 211", cover: "covers/X-MEN211.jpg", comic: "comics/X-MEN211.pdf" },
+    { year: 1986, issue: "212", label: "ISSUE 212", cover: "covers/X-MEN212.jpg", comic: "comics/X-MEN212.pdf" },
+    { year: 1987, issue: "213", label: "ISSUE 213", cover: "covers/X-MEN213.jpg", comic: "comics/X-MEN213.pdf" },
+    { year: 1987, issue: "214", label: "ISSUE 214", cover: "covers/X-MEN214.jpg", comic: "comics/X-MEN214.pdf" },
+    { year: 1987, issue: "215", label: "ISSUE 215", cover: "covers/X-MEN215.jpg", comic: "comics/X-MEN215.pdf" },
+    { year: 1987, issue: "216", label: "ISSUE 216", cover: "covers/X-MEN216.jpg", comic: "comics/X-MEN216.pdf" },
+    { year: 1987, issue: "217", label: "ISSUE 217", cover: "covers/X-MEN217.jpg", comic: "comics/X-MEN217.pdf" },
+    { year: 1987, issue: "218", label: "ISSUE 218", cover: "covers/X-MEN218.jpg", comic: "comics/X-MEN218.pdf" },
+    { year: 1987, issue: "219", label: "ISSUE 219", cover: "covers/X-MEN219.jpg", comic: "comics/X-MEN219.pdf" },
+    { year: 1987, issue: "220", label: "ISSUE 220", cover: "covers/X-MEN220.jpg", comic: "comics/X-MEN220.pdf" },
+    { year: 1987, issue: "221", label: "ISSUE 221", cover: "covers/X-MEN221.jpg", comic: "comics/X-MEN221.pdf" },
+    { year: 1987, issue: "222", label: "ISSUE 222", cover: "covers/X-MEN222.jpg", comic: "comics/X-MEN222.pdf" },
+    { year: 1987, issue: "223", label: "ISSUE 223", cover: "covers/X-MEN223.jpg", comic: "comics/X-MEN223.pdf" },
+    { year: 1987, issue: "224", label: "ISSUE 224", cover: "covers/X-MEN224.jpg", comic: "comics/X-MEN224.pdf" },
+    { year: 1988, issue: "225", label: "ISSUE 225", cover: "covers/X-MEN225.jpg", comic: "comics/X-MEN225.pdf" },
+    { year: 1988, issue: "226", label: "ISSUE 226", cover: "covers/X-MEN226.jpg", comic: "comics/X-MEN226.pdf" },
+    { year: 1988, issue: "227", label: "ISSUE 227", cover: "covers/X-MEN227.jpg", comic: "comics/X-MEN227.pdf" },
+    { year: 1988, issue: "228", label: "ISSUE 228", cover: "covers/X-MEN228.jpg", comic: "comics/X-MEN228.pdf" },
+    { year: 1988, issue: "229", label: "ISSUE 229", cover: "covers/X-MEN229.jpg", comic: "comics/X-MEN229.pdf" },
+    { year: 1988, issue: "230", label: "ISSUE 230", cover: "covers/X-MEN230.jpg", comic: "comics/X-MEN230.pdf" },
+    { year: 1988, issue: "231", label: "ISSUE 231", cover: "covers/X-MEN231.jpg", comic: "comics/X-MEN231.pdf" },
+    { year: 1988, issue: "232", label: "ISSUE 232", cover: "covers/X-MEN232.jpg", comic: "comics/X-MEN232.pdf" },
+    { year: 1988, issue: "233", label: "ISSUE 233", cover: "covers/X-MEN233.jpg", comic: "comics/X-MEN233.pdf" },
+    { year: 1988, issue: "234", label: "ISSUE 234", cover: "covers/X-MEN234.jpg", comic: "comics/X-MEN234.pdf" },
+    { year: 1988, issue: "235", label: "ISSUE 235", cover: "covers/X-MEN235.jpg", comic: "comics/X-MEN235.pdf" },
+    { year: 1988, issue: "236", label: "ISSUE 236", cover: "covers/X-MEN236.jpg", comic: "comics/X-MEN236.pdf" },
+    { year: 1988, issue: "237", label: "ISSUE 237", cover: "covers/X-MEN237.jpg", comic: "comics/X-MEN237.pdf" },
+    { year: 1988, issue: "238", label: "ISSUE 238", cover: "covers/X-MEN238.jpg", comic: "comics/X-MEN238.pdf" },
+    { year: 1988, issue: "239", label: "ISSUE 239", cover: "covers/X-MEN239.jpg", comic: "comics/X-MEN239.pdf" },
+    { year: 1989, issue: "240", label: "ISSUE 240", cover: "covers/X-MEN240.jpg", comic: "comics/X-MEN240.pdf" },
+    { year: 1989, issue: "241", label: "ISSUE 241", cover: "covers/X-MEN241.jpg", comic: "comics/X-MEN241.pdf" },
+    { year: 1989, issue: "242", label: "ISSUE 242", cover: "covers/X-MEN242.jpg", comic: "comics/X-MEN242.pdf" },
+    { year: 1989, issue: "243", label: "ISSUE 243", cover: "covers/X-MEN243.jpg", comic: "comics/X-MEN243.pdf" },
+    { year: 1989, issue: "244", label: "ISSUE 244", cover: "covers/X-MEN244.jpg", comic: "comics/X-MEN244.pdf" },
+    { year: 1989, issue: "245", label: "ISSUE 245", cover: "covers/X-MEN245.jpg", comic: "comics/X-MEN245.pdf" },
+    { year: 1989, issue: "246", label: "ISSUE 246", cover: "covers/X-MEN246.jpg", comic: "comics/X-MEN246.pdf" },
+    { year: 1989, issue: "247", label: "ISSUE 247", cover: "covers/X-MEN247.jpg", comic: "comics/X-MEN247.pdf" },
+    { year: 1989, issue: "248", label: "ISSUE 248", cover: "covers/X-MEN248.jpg", comic: "comics/X-MEN248.pdf" },
+    { year: 1989, issue: "249", label: "ISSUE 249", cover: "covers/X-MEN249.jpg", comic: "comics/X-MEN249.pdf" },
+    { year: 1989, issue: "250", label: "ISSUE 250", cover: "covers/X-MEN250.jpg", comic: "comics/X-MEN250.pdf" },
+    { year: 1989, issue: "251", label: "ISSUE 251", cover: "covers/X-MEN251.jpg", comic: "comics/X-MEN251.pdf" },
+    { year: 1989, issue: "252", label: "ISSUE 252", cover: "covers/X-MEN252.jpg", comic: "comics/X-MEN252.pdf" },
+    { year: 1989, issue: "253", label: "ISSUE 253", cover: "covers/X-MEN253.jpg", comic: "comics/X-MEN253.pdf" },
+    { year: 1989, issue: "254", label: "ISSUE 254", cover: "covers/X-MEN254.jpg", comic: "comics/X-MEN254.pdf" },
+    { year: 1989, issue: "255", label: "ISSUE 255", cover: "covers/X-MEN255.jpg", comic: "comics/X-MEN255.pdf" },
+    { year: 1989, issue: "256", label: "ISSUE 256", cover: "covers/X-MEN256.jpg", comic: "comics/X-MEN256.pdf" },
+    { year: 1990, issue: "257", label: "ISSUE 257", cover: "covers/X-MEN257.jpg", comic: "comics/X-MEN257.pdf" },
+    { year: 1990, issue: "258", label: "ISSUE 258", cover: "covers/X-MEN258.jpg", comic: "comics/X-MEN258.pdf" },
+    { year: 1990, issue: "259", label: "ISSUE 259", cover: "covers/X-MEN259.jpg", comic: "comics/X-MEN259.pdf" },
+    { year: 1990, issue: "260", label: "ISSUE 260", cover: "covers/X-MEN260.jpg", comic: "comics/X-MEN260.pdf" },
+    { year: 1990, issue: "261", label: "ISSUE 261", cover: "covers/X-MEN261.jpg", comic: "comics/X-MEN261.pdf" },
+    { year: 1990, issue: "262", label: "ISSUE 262", cover: "covers/X-MEN262.jpg", comic: "comics/X-MEN262.pdf" },
+    { year: 1990, issue: "263", label: "ISSUE 263", cover: "covers/X-MEN263.jpg", comic: "comics/X-MEN263.pdf" },
+    { year: 1990, issue: "264", label: "ISSUE 264", cover: "covers/X-MEN264.jpg", comic: "comics/X-MEN264.pdf" },
+    { year: 1990, issue: "265", label: "ISSUE 265", cover: "covers/X-MEN265.jpg", comic: "comics/X-MEN265.pdf" },
+    { year: 1990, issue: "266", label: "ISSUE 266", cover: "covers/X-MEN266.jpg", comic: "comics/X-MEN266.pdf" },
+    { year: 1990, issue: "267", label: "ISSUE 267", cover: "covers/X-MEN267.jpg", comic: "comics/X-MEN267.pdf" },
+    { year: 1990, issue: "268", label: "ISSUE 268", cover: "covers/X-MEN268.jpg", comic: "comics/X-MEN268.pdf" },
+    { year: 1990, issue: "269", label: "ISSUE 269", cover: "covers/X-MEN269.jpg", comic: "comics/X-MEN269.pdf" },
+    { year: 1990, issue: "270", label: "ISSUE 270", cover: "covers/X-MEN270.jpg", comic: "comics/X-MEN270.pdf" },
+    { year: 1990, issue: "271", label: "ISSUE 271", cover: "covers/X-MEN271.jpg", comic: "comics/X-MEN271.pdf" },
+    { year: 1991, issue: "272", label: "ISSUE 272", cover: "covers/X-MEN272.jpg", comic: "comics/X-MEN272.pdf" },
+    { year: 1991, issue: "273", label: "ISSUE 273", cover: "covers/X-MEN273.jpg", comic: "comics/X-MEN273.pdf" },
+    { year: 1991, issue: "274", label: "ISSUE 274", cover: "covers/X-MEN274.jpg", comic: "comics/X-MEN274.pdf" },
+    { year: 1991, issue: "275", label: "ISSUE 275", cover: "covers/X-MEN275.jpg", comic: "comics/X-MEN275.pdf" },
+    { year: 1991, issue: "276", label: "ISSUE 276", cover: "covers/X-MEN276.jpg", comic: "comics/X-MEN276.pdf" },
+    { year: 1991, issue: "277", label: "ISSUE 277", cover: "covers/X-MEN277.jpg", comic: "comics/X-MEN277.pdf" },
+    { year: 1991, issue: "278", label: "ISSUE 278", cover: "covers/X-MEN278.jpg", comic: "comics/X-MEN278.pdf" },
+    { year: 1991, issue: "279", label: "ISSUE 279", cover: "covers/X-MEN279.jpg", comic: "comics/X-MEN279.pdf" },
+    { year: 1991, issue: "280", label: "ISSUE 280", cover: "covers/X-MEN280.jpg", comic: "comics/X-MEN280.pdf" },
+    { year: 1991, issue: "281", label: "ISSUE 281", cover: "covers/X-MEN281.jpg", comic: "comics/X-MEN281.pdf" },
+    { year: 1991, issue: "282", label: "ISSUE 282", cover: "covers/X-MEN282.jpg", comic: "comics/X-MEN282.pdf" },
+    { year: 1991, issue: "283", label: "ISSUE 283", cover: "covers/X-MEN283.jpg", comic: "comics/X-MEN283.pdf" },
+    { year: 1992, issue: "284", label: "ISSUE 284", cover: "covers/X-MEN284.jpg", comic: "comics/X-MEN284.pdf" },
+    { year: 1992, issue: "285", label: "ISSUE 285", cover: "covers/X-MEN285.jpg", comic: "comics/X-MEN285.pdf" },
+    { year: 1992, issue: "286", label: "ISSUE 286", cover: "covers/X-MEN286.jpg", comic: "comics/X-MEN286.pdf" },
+    { year: 1992, issue: "287", label: "ISSUE 287", cover: "covers/X-MEN287.jpg", comic: "comics/X-MEN287.pdf" },
+    { year: 1992, issue: "288", label: "ISSUE 288", cover: "covers/X-MEN288.jpg", comic: "comics/X-MEN288.pdf" },
+    { year: 1992, issue: "289", label: "ISSUE 289", cover: "covers/X-MEN289.jpg", comic: "comics/X-MEN289.pdf" },
+    { year: 1992, issue: "290", label: "ISSUE 290", cover: "covers/X-MEN290.jpg", comic: "comics/X-MEN290.pdf" },
+    { year: 1992, issue: "291", label: "ISSUE 291", cover: "covers/X-MEN291.jpg", comic: "comics/X-MEN291.pdf" },
+    { year: 1992, issue: "292", label: "ISSUE 292", cover: "covers/X-MEN292.jpg", comic: "comics/X-MEN292.pdf" },
+    { year: 1992, issue: "293", label: "ISSUE 293", cover: "covers/X-MEN293.jpg", comic: "comics/X-MEN293.pdf" },
+    { year: 1992, issue: "294", label: "ISSUE 294", cover: "covers/X-MEN294.jpg", comic: "comics/X-MEN294.pdf" },
+    { year: 1992, issue: "295", label: "ISSUE 295", cover: "covers/X-MEN295.jpg", comic: "comics/X-MEN295.pdf" },
+    { year: 1993, issue: "296", label: "ISSUE 296", cover: "covers/X-MEN296.jpg", comic: "comics/X-MEN296.pdf" },
+    { year: 1993, issue: "297", label: "ISSUE 297", cover: "covers/X-MEN297.jpg", comic: "comics/X-MEN297.pdf" },
+    { year: 1993, issue: "298", label: "ISSUE 298", cover: "covers/X-MEN298.jpg", comic: "comics/X-MEN298.pdf" },
+    { year: 1993, issue: "299", label: "ISSUE 299", cover: "covers/X-MEN299.jpg", comic: "comics/X-MEN299.pdf" },
+    { year: 1993, issue: "300", label: "ISSUE 300", cover: "covers/X-MEN300.jpg", comic: "comics/X-MEN300.pdf" },
+    { year: 1993, issue: "301", label: "ISSUE 301", cover: "covers/X-MEN301.jpg", comic: "comics/X-MEN301.pdf" },
+    { year: 1993, issue: "302", label: "ISSUE 302", cover: "covers/X-MEN302.jpg", comic: "comics/X-MEN302.pdf" },
+    { year: 1993, issue: "303", label: "ISSUE 303", cover: "covers/X-MEN303.jpg", comic: "comics/X-MEN303.pdf" },
+    { year: 1993, issue: "304", label: "ISSUE 304", cover: "covers/X-MEN304.jpg", comic: "comics/X-MEN304.pdf" },
+    { year: 1993, issue: "305", label: "ISSUE 305", cover: "covers/X-MEN305.jpg", comic: "comics/X-MEN305.pdf" },
+    { year: 1993, issue: "306", label: "ISSUE 306", cover: "covers/X-MEN306.jpg", comic: "comics/X-MEN306.pdf" },
+    { year: 1993, issue: "307", label: "ISSUE 307", cover: "covers/X-MEN307.jpg", comic: "comics/X-MEN307.pdf" },
+    { year: 1994, issue: "308", label: "ISSUE 308", cover: "covers/X-MEN308.jpg", comic: "comics/X-MEN308.pdf" },
+    { year: 1994, issue: "309", label: "ISSUE 309", cover: "covers/X-MEN309.jpg", comic: "comics/X-MEN309.pdf" },
+    { year: 1994, issue: "310", label: "ISSUE 310", cover: "covers/X-MEN310.jpg", comic: "comics/X-MEN310.pdf" },
+    { year: 1994, issue: "311", label: "ISSUE 311", cover: "covers/X-MEN311.jpg", comic: "comics/X-MEN311.pdf" },
+    { year: 1994, issue: "312", label: "ISSUE 312", cover: "covers/X-MEN312.jpg", comic: "comics/X-MEN312.pdf" },
+    { year: 1994, issue: "313", label: "ISSUE 313", cover: "covers/X-MEN313.jpg", comic: "comics/X-MEN313.pdf" },
+    { year: 1994, issue: "314", label: "ISSUE 314", cover: "covers/X-MEN314.jpg", comic: "comics/X-MEN314.pdf" },
+    { year: 1994, issue: "315", label: "ISSUE 315", cover: "covers/X-MEN315.jpg", comic: "comics/X-MEN315.pdf" },
+    { year: 1994, issue: "316", label: "ISSUE 316", cover: "covers/X-MEN316.jpg", comic: "comics/X-MEN316.pdf" },
+    { year: 1994, issue: "317", label: "ISSUE 317", cover: "covers/X-MEN317.jpg", comic: "comics/X-MEN317.pdf" },
+    { year: 1994, issue: "318", label: "ISSUE 318", cover: "covers/X-MEN318.jpg", comic: "comics/X-MEN318.pdf" },
+    { year: 1994, issue: "319", label: "ISSUE 319", cover: "covers/X-MEN319.jpg", comic: "comics/X-MEN319.pdf" },
+    { year: 1995, issue: "320", label: "ISSUE 320", cover: "covers/X-MEN320.jpg", comic: "comics/X-MEN320.pdf" },
+    { year: 1995, issue: "321", label: "ISSUE 321", cover: "covers/X-MEN321.jpg", comic: "comics/X-MEN321.pdf" },
+    { year: 1995, issue: "322", label: "ISSUE 322", cover: "covers/X-MEN322.jpg", comic: "comics/X-MEN322.pdf" },
+    { year: 1995, issue: "323", label: "ISSUE 323", cover: "covers/X-MEN323.jpg", comic: "comics/X-MEN323.pdf" },
+    { year: 1995, issue: "324", label: "ISSUE 324", cover: "covers/X-MEN324.jpg", comic: "comics/X-MEN324.pdf" },
+    { year: 1995, issue: "325", label: "ISSUE 325", cover: "covers/X-MEN325.jpg", comic: "comics/X-MEN325.pdf" },
+    { year: 1995, issue: "326", label: "ISSUE 326", cover: "covers/X-MEN326.jpg", comic: "comics/X-MEN326.pdf" },
+    { year: 1995, issue: "327", label: "ISSUE 327", cover: "covers/X-MEN327.jpg", comic: "comics/X-MEN327.pdf" },
+    { year: 1996, issue: "328", label: "ISSUE 328", cover: "covers/X-MEN328.jpg", comic: "comics/X-MEN328.pdf" },
+    { year: 1996, issue: "329", label: "ISSUE 329", cover: "covers/X-MEN329.jpg", comic: "comics/X-MEN329.pdf" },
+    { year: 1996, issue: "330", label: "ISSUE 330", cover: "covers/X-MEN330.jpg", comic: "comics/X-MEN330.pdf" },
+    { year: 1996, issue: "331", label: "ISSUE 331", cover: "covers/X-MEN331.jpg", comic: "comics/X-MEN331.pdf" },
+    { year: 1996, issue: "332", label: "ISSUE 332", cover: "covers/X-MEN332.jpg", comic: "comics/X-MEN332.pdf" },
+    { year: 1996, issue: "333", label: "ISSUE 333", cover: "covers/X-MEN333.jpg", comic: "comics/X-MEN333.pdf" },
+    { year: 1996, issue: "334", label: "ISSUE 334", cover: "covers/X-MEN334.jpg", comic: "comics/X-MEN334.pdf" },
+    { year: 1996, issue: "335", label: "ISSUE 335", cover: "covers/X-MEN335.jpg", comic: "comics/X-MEN335.pdf" },
+    { year: 1996, issue: "336", label: "ISSUE 336", cover: "covers/X-MEN336.jpg", comic: "comics/X-MEN336.pdf" },
+    { year: 1996, issue: "337", label: "ISSUE 337", cover: "covers/X-MEN337.jpg", comic: "comics/X-MEN337.pdf" },
+    { year: 1996, issue: "338", label: "ISSUE 338", cover: "covers/X-MEN338.jpg", comic: "comics/X-MEN338.pdf" },
+    { year: 1996, issue: "339", label: "ISSUE 339", cover: "covers/X-MEN339.jpg", comic: "comics/X-MEN339.pdf" },
+    { year: 1997, issue: "340", label: "ISSUE 340", cover: "covers/X-MEN340.jpg", comic: "comics/X-MEN340.pdf" },
+    { year: 1997, issue: "341", label: "ISSUE 341", cover: "covers/X-MEN341.jpg", comic: "comics/X-MEN341.pdf" },
+    { year: 1997, issue: "342", label: "ISSUE 342", cover: "covers/X-MEN342.jpg", comic: "comics/X-MEN342.pdf" },
+    { year: 1997, issue: "343", label: "ISSUE 343", cover: "covers/X-MEN343.jpg", comic: "comics/X-MEN343.pdf" },
+    { year: 1997, issue: "344", label: "ISSUE 344", cover: "covers/X-MEN344.jpg", comic: "comics/X-MEN344.pdf" },
+    { year: 1997, issue: "345", label: "ISSUE 345", cover: "covers/X-MEN345.jpg", comic: "comics/X-MEN345.pdf" },
+    { year: 1997, issue: "97", label: "FLASHBACK 97", cover: "covers/Flbk_X-MEN97.jpg", comic: "comics/Flbk_X-MEN97.pdf" },
+    { year: 1997, issue: "346", label: "ISSUE 346", cover: "covers/X-MEN346.jpg", comic: "comics/X-MEN346.pdf" },
+    { year: 1997, issue: "347", label: "ISSUE 347", cover: "covers/X-MEN347.jpg", comic: "comics/X-MEN347.pdf" },
+    { year: 1997, issue: "348", label: "ISSUE 348", cover: "covers/X-MEN348.jpg", comic: "comics/X-MEN348.pdf" },
+    { year: 1997, issue: "349", label: "ISSUE 349", cover: "covers/X-MEN349.jpg", comic: "comics/X-MEN349.pdf" },
+    { year: 1997, issue: "350", label: "ISSUE 350", cover: "covers/X-MEN350.jpg", comic: "comics/X-MEN350.pdf" },
+    { year: 1998, issue: "351", label: "ISSUE 351", cover: "covers/X-MEN351.jpg", comic: "comics/X-MEN351.pdf" },
+    { year: 1998, issue: "352", label: "ISSUE 352", cover: "covers/X-MEN352.jpg", comic: "comics/X-MEN352.pdf" },
+    { year: 1998, issue: "353", label: "ISSUE 353", cover: "covers/X-MEN353.jpg", comic: "comics/X-MEN353.pdf" },
+    { year: 1998, issue: "354", label: "ISSUE 354", cover: "covers/X-MEN354.jpg", comic: "comics/X-MEN354.pdf" },
+    { year: 1998, issue: "355", label: "ISSUE 355", cover: "covers/X-MEN355.jpg", comic: "comics/X-MEN355.pdf" },
+    { year: 1998, issue: "356", label: "ISSUE 356", cover: "covers/X-MEN356.jpg", comic: "comics/X-MEN356.pdf" },
+    { year: 1998, issue: "357", label: "ISSUE 357", cover: "covers/X-MEN357.jpg", comic: "comics/X-MEN357.pdf" },
+    { year: 1998, issue: "358", label: "ISSUE 358", cover: "covers/X-MEN358.jpg", comic: "comics/X-MEN358.pdf" },
+    { year: 1998, issue: "359", label: "ISSUE 359", cover: "covers/X-MEN359.jpg", comic: "comics/X-MEN359.pdf" },
+    { year: 1998, issue: "360", label: "ISSUE 360", cover: "covers/X-MEN360.jpg", comic: "comics/X-MEN360.pdf" },
+    { year: 1998, issue: "361", label: "ISSUE 361", cover: "covers/X-MEN361.jpg", comic: "comics/X-MEN361.pdf" },
+    { year: 1998, issue: "362", label: "ISSUE 362", cover: "covers/X-MEN362.jpg", comic: "comics/X-MEN362.pdf" },
+    { year: 1999, issue: "363", label: "ISSUE 363", cover: "covers/X-MEN363.jpg", comic: "comics/X-MEN363.pdf" },
+    { year: 1999, issue: "364", label: "ISSUE 364", cover: "covers/X-MEN364.jpg", comic: "comics/X-MEN364.pdf" },
+    { year: 1999, issue: "365", label: "ISSUE 365", cover: "covers/X-MEN365.jpg", comic: "comics/X-MEN365.pdf" },
+    { year: 1999, issue: "366", label: "ISSUE 366", cover: "covers/X-MEN366.jpg", comic: "comics/X-MEN366.pdf" },
+    { year: 1999, issue: "367", label: "ISSUE 367", cover: "covers/X-MEN367.jpg", comic: "comics/X-MEN367.pdf" },
+    { year: 1999, issue: "368", label: "ISSUE 368", cover: "covers/X-MEN368.jpg", comic: "comics/X-MEN368.pdf" },
+    { year: 1999, issue: "369", label: "ISSUE 369", cover: "covers/X-MEN369.jpg", comic: "comics/X-MEN369.pdf" },
+    { year: 1999, issue: "370", label: "ISSUE 370", cover: "covers/X-MEN370.jpg", comic: "comics/X-MEN370.pdf" },
+    { year: 1999, issue: "371", label: "ISSUE 371", cover: "covers/X-MEN371.jpg", comic: "comics/X-MEN371.pdf" },
+    { year: 1999, issue: "372", label: "ISSUE 372", cover: "covers/X-MEN372.jpg", comic: "comics/X-MEN372.pdf" },
+    { year: 1999, issue: "373", label: "ISSUE 373", cover: "covers/X-MEN373.jpg", comic: "comics/X-MEN373.pdf" },
+    { year: 1999, issue: "374", label: "ISSUE 374", cover: "covers/X-MEN374.jpg", comic: "comics/X-MEN374.pdf" },
+    { year: 1999, issue: "375", label: "ISSUE 375", cover: "covers/X-MEN375.jpg", comic: "comics/X-MEN375.pdf" },
+    { year: 2000, issue: "376", label: "ISSUE 376", cover: "covers/X-MEN376.jpg", comic: "comics/X-MEN376.pdf" },
+    { year: 2000, issue: "377", label: "ISSUE 377", cover: "covers/X-MEN377.jpg", comic: "comics/X-MEN377.pdf" },
+    { year: 2000, issue: "378", label: "ISSUE 378", cover: "covers/X-MEN378.jpg", comic: "comics/X-MEN378.pdf" },
+    { year: 2000, issue: "379", label: "ISSUE 379", cover: "covers/X-MEN379.jpg", comic: "comics/X-MEN379.pdf" },
+    { year: 2000, issue: "380", label: "ISSUE 380", cover: "covers/X-MEN380.jpg", comic: "comics/X-MEN380.pdf" },
+    { year: 2000, issue: "381", label: "ISSUE 381", cover: "covers/X-MEN381.jpg", comic: "comics/X-MEN381.pdf" },
+    { year: 2000, issue: "382", label: "ISSUE 382", cover: "covers/X-MEN382.jpg", comic: "comics/X-MEN382.pdf" },
+    { year: 2000, issue: "383", label: "ISSUE 383", cover: "covers/X-MEN383.jpg", comic: "comics/X-MEN383.pdf" },
+    { year: 2000, issue: "384", label: "ISSUE 384", cover: "covers/X-MEN384.jpg", comic: "comics/X-MEN384.pdf" },
+    { year: 2000, issue: "385", label: "ISSUE 385", cover: "covers/X-MEN385.jpg", comic: "comics/X-MEN385.pdf" },
+    { year: 2000, issue: "386", label: "ISSUE 386", cover: "covers/X-MEN386.jpg", comic: "comics/X-MEN386.pdf" },
+    { year: 2000, issue: "387", label: "ISSUE 387", cover: "covers/X-MEN387.jpg", comic: "comics/X-MEN387.pdf" },
+    { year: 2000, issue: "388", label: "ISSUE 388", cover: "covers/X-MEN388.jpg", comic: "comics/X-MEN388.pdf" },
+    { year: 2001, issue: "389", label: "ISSUE 389", cover: "covers/X-MEN389.jpg", comic: "comics/X-MEN389.pdf" },
+    { year: 2001, issue: "390", label: "ISSUE 390", cover: "covers/X-MEN390.jpg", comic: "comics/X-MEN390.pdf" },
+    { year: 2001, issue: "391", label: "ISSUE 391", cover: "covers/X-MEN391.jpg", comic: "comics/X-MEN391.pdf" },
+    { year: 2001, issue: "392", label: "ISSUE 392", cover: "covers/X-MEN392.jpg", comic: "comics/X-MEN392.pdf" },
+    { year: 2001, issue: "393", label: "ISSUE 393", cover: "covers/X-MEN393.jpg", comic: "comics/X-MEN393.pdf" },
+    { year: 2001, issue: "394", label: "ISSUE 394", cover: "covers/X-MEN394.jpg", comic: "comics/X-MEN394.pdf" },
+    { year: 2001, issue: "395", label: "ISSUE 395", cover: "covers/X-MEN395.jpg", comic: "comics/X-MEN395.pdf" },
+    { year: 2001, issue: "396", label: "ISSUE 396", cover: "covers/X-MEN396.jpg", comic: "comics/X-MEN396.pdf" },
+    { year: 2001, issue: "397", label: "ISSUE 397", cover: "covers/X-MEN397.jpg", comic: "comics/X-MEN397.pdf" },
+    { year: 2001, issue: "398", label: "ISSUE 398", cover: "covers/X-MEN398.jpg", comic: "comics/X-MEN398.pdf" },
+    { year: 2001, issue: "399", label: "ISSUE 399", cover: "covers/X-MEN399.jpg", comic: "comics/X-MEN399.pdf" },
+    { year: 2001, issue: "400", label: "ISSUE 400", cover: "covers/X-MEN400.jpg", comic: "comics/X-MEN400.pdf" },
+    { year: 2002, issue: "401", label: "ISSUE 401", cover: "covers/X-MEN401.jpg", comic: "comics/X-MEN401.pdf" },
+    { year: 2002, issue: "402", label: "ISSUE 402", cover: "covers/X-MEN402.jpg", comic: "comics/X-MEN402.pdf" },
+    { year: 2002, issue: "403", label: "ISSUE 403", cover: "covers/X-MEN403.jpg", comic: "comics/X-MEN403.pdf" },
+    { year: 2002, issue: "404", label: "ISSUE 404", cover: "covers/X-MEN404.jpg", comic: "comics/X-MEN404.pdf" },
+    { year: 2002, issue: "405", label: "ISSUE 405", cover: "covers/X-MEN405.jpg", comic: "comics/X-MEN405.pdf" },
+    { year: 2002, issue: "406", label: "ISSUE 406", cover: "covers/X-MEN406.jpg", comic: "comics/X-MEN406.pdf" },
+    { year: 2002, issue: "407", label: "ISSUE 407", cover: "covers/X-MEN407.jpg", comic: "comics/X-MEN407.pdf" },
+    { year: 2002, issue: "408", label: "ISSUE 408", cover: "covers/X-MEN408.jpg", comic: "comics/X-MEN408.pdf" },
+    { year: 2002, issue: "409", label: "ISSUE 409", cover: "covers/X-MEN409.jpg", comic: "comics/X-MEN409.pdf" },
+    { year: 2002, issue: "410", label: "ISSUE 410", cover: "covers/X-MEN410.jpg", comic: "comics/X-MEN410.pdf" },
+    { year: 2002, issue: "411", label: "ISSUE 411", cover: "covers/X-MEN411.jpg", comic: "comics/X-MEN411.pdf" },
+    { year: 2002, issue: "412", label: "ISSUE 412", cover: "covers/X-MEN412.jpg", comic: "comics/X-MEN412.pdf" },
+    { year: 2002, issue: "413", label: "ISSUE 413", cover: "covers/X-MEN413.jpg", comic: "comics/X-MEN413.pdf" },
+    { year: 2002, issue: "414", label: "ISSUE 414", cover: "covers/X-MEN414.jpg", comic: "comics/X-MEN414.pdf" },
+    { year: 2003, issue: "415", label: "ISSUE 415", cover: "covers/X-MEN415.jpg", comic: "comics/X-MEN415.pdf" },
+    { year: 2003, issue: "416", label: "ISSUE 416", cover: "covers/X-MEN416.jpg", comic: "comics/X-MEN416.pdf" },
+    { year: 2003, issue: "417", label: "ISSUE 417", cover: "covers/X-MEN417.jpg", comic: "comics/X-MEN417.pdf" },
+    { year: 2003, issue: "418", label: "ISSUE 418", cover: "covers/X-MEN418.jpg", comic: "comics/X-MEN418.pdf" },
+    { year: 2003, issue: "419", label: "ISSUE 419", cover: "covers/X-MEN419.jpg", comic: "comics/X-MEN419.pdf" },
+    { year: 2003, issue: "420", label: "ISSUE 420", cover: "covers/X-MEN420.jpg", comic: "comics/X-MEN420.pdf" },
+    { year: 2003, issue: "421", label: "ISSUE 421", cover: "covers/X-MEN421.jpg", comic: "comics/X-MEN421.pdf" },
+    { year: 2003, issue: "422", label: "ISSUE 422", cover: "covers/X-MEN422.jpg", comic: "comics/X-MEN422.pdf" },
+    { year: 2003, issue: "423", label: "ISSUE 423", cover: "covers/X-MEN423.jpg", comic: "comics/X-MEN423.pdf" },
+    { year: 2003, issue: "424", label: "ISSUE 424", cover: "covers/X-MEN424.jpg", comic: "comics/X-MEN424.pdf" },
+    { year: 2003, issue: "425", label: "ISSUE 425", cover: "covers/X-MEN425.jpg", comic: "comics/X-MEN425.pdf" },
+    { year: 2003, issue: "426", label: "ISSUE 426", cover: "covers/X-MEN426.jpg", comic: "comics/X-MEN426.pdf" },
+    { year: 2003, issue: "427", label: "ISSUE 427", cover: "covers/X-MEN427.jpg", comic: "comics/X-MEN427.pdf" },
+    { year: 2003, issue: "428", label: "ISSUE 428", cover: "covers/X-MEN428.jpg", comic: "comics/X-MEN428.pdf" },
+    { year: 2003, issue: "429", label: "ISSUE 429", cover: "covers/X-MEN429.jpg", comic: "comics/X-MEN429.pdf" },
+    { year: 2003, issue: "430", label: "ISSUE 430", cover: "covers/X-MEN430.jpg", comic: "comics/X-MEN430.pdf" },
+    { year: 2003, issue: "431", label: "ISSUE 431", cover: "covers/X-MEN431.jpg", comic: "comics/X-MEN431.pdf" },
+    { year: 2003, issue: "432", label: "ISSUE 432", cover: "covers/X-MEN432.jpg", comic: "comics/X-MEN432.pdf" },
+    { year: 2004, issue: "433", label: "ISSUE 433", cover: "covers/X-MEN433.jpg", comic: "comics/X-MEN433.pdf" },
+    { year: 2004, issue: "434", label: "ISSUE 434", cover: "covers/X-MEN434.jpg", comic: "comics/X-MEN434.pdf" },
+    { year: 2004, issue: "435", label: "ISSUE 435", cover: "covers/X-MEN435.jpg", comic: "comics/X-MEN435.pdf" },
+    { year: 2004, issue: "436", label: "ISSUE 436", cover: "covers/X-MEN436.jpg", comic: "comics/X-MEN436.pdf" },
+    { year: 2004, issue: "437", label: "ISSUE 437", cover: "covers/X-MEN437.jpg", comic: "comics/X-MEN437.pdf" },
+    { year: 2004, issue: "438", label: "ISSUE 438", cover: "covers/X-MEN438.jpg", comic: "comics/X-MEN438.pdf" },
+    { year: 2004, issue: "450", label: "ISSUE 450", cover: "covers/X-MEN450.jpg", comic: "comics/X-MEN450.pdf" },
+    { year: 2004, issue: "451", label: "ISSUE 451", cover: "covers/X-MEN451.jpg", comic: "comics/X-MEN451.pdf" },
+    { year: 2005, issue: "452", label: "ISSUE 452", cover: "covers/X-MEN452.jpg", comic: "comics/X-MEN452.pdf" },
+    { year: 2005, issue: "453", label: "ISSUE 453", cover: "covers/X-MEN453.jpg", comic: "comics/X-MEN453.pdf" },
+    { year: 2005, issue: "454", label: "ISSUE 454", cover: "covers/X-MEN454.jpg", comic: "comics/X-MEN454.pdf" },
+    { year: 2005, issue: "455", label: "ISSUE 455", cover: "covers/X-MEN455.jpg", comic: "comics/X-MEN455.pdf" },
+    { year: 2005, issue: "456", label: "ISSUE 456", cover: "covers/X-MEN456.jpg", comic: "comics/X-MEN456.pdf" },
+    { year: 2005, issue: "457", label: "ISSUE 457", cover: "covers/X-MEN457.jpg", comic: "comics/X-MEN457.pdf" },
+    { year: 2005, issue: "458", label: "ISSUE 458", cover: "covers/X-MEN458.jpg", comic: "comics/X-MEN458.pdf" },
+    { year: 2005, issue: "459", label: "ISSUE 459", cover: "covers/X-MEN459.jpg", comic: "comics/X-MEN459.pdf" },
+    { year: 2005, issue: "460", label: "ISSUE 460", cover: "covers/X-MEN460.jpg", comic: "comics/X-MEN460.pdf" },
+    { year: 2005, issue: "461", label: "ISSUE 461", cover: "covers/X-MEN461.jpg", comic: "comics/X-MEN461.pdf" },
+    { year: "Annuals", issue: "001", label: "ISSUE 001", cover: "covers/X-MENANN001.jpg", comic: "comics/X-MENANN001.pdf" },
+    { year: "Annuals", issue: "002", label: "ISSUE 002", cover: "covers/X-MENANN002.jpg", comic: "comics/X-MENANN002.pdf" },
+    { year: "Annuals", issue: "003", label: "ISSUE 003", cover: "covers/X-MENANN003.jpg", comic: "comics/X-MENANN003.pdf" },
+    { year: "Annuals", issue: "005", label: "ISSUE 005", cover: "covers/X-MENANN005.jpg", comic: "comics/X-MENANN005.pdf" },
+    { year: "Annuals", issue: "006", label: "ISSUE 006", cover: "covers/X-MENANN006.jpg", comic: "comics/X-MENANN006.pdf" },
+    { year: "Annuals", issue: "007", label: "ISSUE 007", cover: "covers/X-MENANN007.jpg", comic: "comics/X-MENANN007.pdf" },
+    { year: "Annuals", issue: "008", label: "ISSUE 008", cover: "covers/X-MENANN008.jpg", comic: "comics/X-MENANN008.pdf" },
+    { year: "Annuals", issue: "009", label: "ISSUE 009", cover: "covers/X-MENANN009.jpg", comic: "comics/X-MENANN009.pdf" },
+    { year: "Annuals", issue: "010", label: "ISSUE 010", cover: "covers/X-MENANN010.jpg", comic: "comics/X-MENANN010.pdf" },
+    { year: "Annuals", issue: "011", label: "ISSUE 011", cover: "covers/X-MENANN011.jpg", comic: "comics/X-MENANN011.pdf" },
+    { year: "Annuals", issue: "012", label: "ISSUE 012", cover: "covers/X-MENANN012.jpg", comic: "comics/X-MENANN012.pdf" },
+    { year: "Annuals", issue: "013", label: "ISSUE 013", cover: "covers/X-MENANN013.jpg", comic: "comics/X-MENANN013.pdf" },
+    { year: "Annuals", issue: "014", label: "ISSUE 014", cover: "covers/X-MENANN014.jpg", comic: "comics/X-MENANN014.pdf" },
+    { year: "Annuals", issue: "015", label: "ISSUE 015", cover: "covers/X-MENANN015.jpg", comic: "comics/X-MENANN015.pdf" },
+    { year: "Annuals", issue: "016", label: "ISSUE 016", cover: "covers/X-MENANN016.jpg", comic: "comics/X-MENANN016.pdf" },
+    { year: "Annuals", issue: "017", label: "ISSUE 017", cover: "covers/X-MENANN017.jpg", comic: "comics/X-MENANN017.pdf" },
+    { year: "Annuals", issue: "018", label: "ISSUE 018", cover: "covers/X-MENANN018.jpg", comic: "comics/X-MENANN018.pdf" },
+    { year: "Annuals", issue: "1995", label: "ISSUE 1995", cover: "covers/X-MENANN1995.jpg", comic: "comics/X-MENANN1995.pdf" },
+    { year: "Annuals", issue: "1996", label: "ISSUE 1996", cover: "covers/X-MENANN1996.jpg", comic: "comics/X-MENANN1996.pdf" },
+    { year: "Annuals", issue: "1997", label: "ISSUE 1997", cover: "covers/X-MENANN1997.jpg", comic: "comics/X-MENANN1997.pdf" },
+    { year: "Annuals", issue: "1998", label: "ISSUE 1998", cover: "covers/X-MENANN1998.jpg", comic: "comics/X-MENANN1998.pdf" },
+    { year: "Annuals", issue: "1999", label: "ISSUE 1999", cover: "covers/X-MENANN1999.jpg", comic: "comics/X-MENANN1999.pdf" },
+    { year: "Annuals", issue: "2000", label: "ISSUE 2000", cover: "covers/X-MENANN2000.jpg", comic: "comics/X-MENANN2000.pdf" },
+    { year: "Annuals", issue: "2001", label: "ISSUE 2001", cover: "covers/X-MENANN2001.jpg", comic: "comics/X-MENANN2001.pdf" },
+  ];
+
+  // Years for the buttons are set in the DECADES LIST below.
+  // ============================================================
+  // DECADES LIST: one block per decade home screen.
+  // left and right are the year buttons in each column.
+  // null makes an empty button, like the 1960s layout.
+  // artFit "cover" fills the middle, "contain" shows the whole picture.
+  // ============================================================
+  const DECADES = [
+    {
+      name: "1960s",
+      bg: "#802522", btnBg: "#c2d2e8", btnText: "#802522", btnHover: "#e3ecf8",
+      art: "art/menu-art-1960s.jpg", artFit: "cover", artLabel: "Painted X-Men artwork",
+      left: [1963, 1964, 1965, 1966, 1967],
+      right: [1968, 1969, null, null, null]
+    },
+    {
+      name: "1970s",
+      bg: "#ffffff", btnBg: "#ed4228", btnText: "#fff100", btnHover: "#ff6347",
+      art: "art/menu-art-1970s.jpg", artFit: "contain", artLabel: "Giant-Size X-Men cover",
+      left: [1970, 1971, 1972, 1973, 1974],
+      right: [1975, 1976, 1977, 1978, 1979]
+    },
+    {
+      name: "1980s",
+      bg: "#f0411d", btnBg: "#ebde26", btnText: "#0f0d09", btnHover: "#fff176",
+      art: "art/menu-art-1980s.jpg", artFit: "cover", artLabel: "X-Men team poster",
+      left: [1980, 1981, 1982, 1983, 1984],
+      right: [1985, 1986, 1987, 1988, 1989]
+    },
+    {
+      name: "1990s",
+      bg: "#8dbedf", btnBg: "#f4be43", btnText: "#4f6ea9", btnHover: "#ffd56b",
+      art: "art/menu-art-1990s.jpg", artFit: "cover", artLabel: "X-Men 1990s team artwork",
+      left: [1990, 1991, 1992, 1993, 1994],
+      right: [1995, 1996, 1997, 1998, 1999]
+    },
+    {
+      name: "2000s",
+      bg: "#21313b", btnBg: "#992458", btnText: "#4fb3d9", btnHover: "#b8336a",
+      art: "art/menu-art-2000s.jpg", artFit: "contain", artLabel: "X-Men 2000s team artwork",
+      left: [2000, 2001, 2002, 2003, 2004],
+      right: [2005, null, null, null, null]
+    }
+  ];
+
+  // Remembers the last decade screen, so Back from Annuals returns there
+  let lastDecade = DECADES[0];
+
+  // Find which decade a year belongs to
+  function decadeOfYear(year) {
+    return DECADES.find(function (d) {
+      return d.left.indexOf(year) !== -1 || d.right.indexOf(year) !== -1;
+    }) || DECADES[0];
+  }
+
+  // Fill one column with year buttons
+  function makeButtons(years, columnId) {
+    const col = document.getElementById(columnId);
+    col.innerHTML = "";
+    years.forEach(function (year) {
+      const btn = document.createElement("button");
+      btn.className = "year-btn";
+      if (year === null) {
+        btn.disabled = true;
+        btn.setAttribute("aria-hidden", "true");
+      } else {
+        btn.textContent = year;
+        btn.onclick = function () { location.hash = year; };
+      }
+      col.appendChild(btn);
+    });
+  }
+
+  // Show a decade home screen
+  function showDecade(d) {
+    const menu = document.getElementById("menu");
+    menu.style.setProperty("--menu-bg", d.bg);
+    menu.style.setProperty("--btn-bg", d.btnBg);
+    menu.style.setProperty("--btn-text", d.btnText);
+    menu.style.setProperty("--btn-hover", d.btnHover);
+
+    const art = document.getElementById("menu-art");
+    art.style.backgroundImage = 'url("' + d.art + '")';
+    art.style.backgroundSize = d.artFit;
+    art.setAttribute("aria-label", d.artLabel);
+
+    makeButtons(d.left, "left-col");
+    makeButtons(d.right, "right-col");
+
+    // Decade switch buttons
+    const bar = document.getElementById("decade-bar");
+    bar.innerHTML = "";
+    DECADES.forEach(function (other) {
+      const b = document.createElement("button");
+      b.className = "decade-btn" + (other === d ? " current" : "");
+      b.textContent = other.name;
+      b.onclick = function () { location.hash = other.name; };
+      bar.appendChild(b);
+    });
+    // Annuals get their own button at the end
+    const ann = document.createElement("button");
+    ann.className = "decade-btn";
+    ann.textContent = "Annuals";
+    ann.onclick = function () { location.hash = "Annuals"; };
+    bar.appendChild(ann);
+    lastDecade = d;
+
+    document.getElementById("year-view").style.display = "none";
+    menu.style.display = "grid";
+    closeCover();
+    window.scrollTo(0, 0);
+  }
+
+  // Show one year's covers
+  function showYear(year) {
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("year-view").style.display = "block";
+    document.getElementById("year-title").textContent = year;
+
+    // Back goes to the decade this year belongs to
+    const d = (year === "Annuals") ? lastDecade : decadeOfYear(year);
+    document.getElementById("back-btn").onclick = function () { location.hash = d.name; };
+
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    const list = ISSUES.filter(function (c) { return c.year === year; });
+
+    if (list.length === 0) {
+      grid.innerHTML = '<p class="empty-msg">No covers added for ' + year + ' yet.</p>';
+      return;
+    }
+
+    list.forEach(function (c) {
+      const card = document.createElement("button");
+      card.className = "cover-card";
+      card.innerHTML =
+        '<img src="' + c.cover + '" alt="' + (c.label || 'Issue ' + c.issue) + ' cover">' +
+        '<span>' + (c.label || 'ISSUE ' + c.issue) + '</span>';
+      card.onclick = function () { openCover(c); };
+      grid.appendChild(card);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  // Big cover popup
+  function openCover(c) {
+    document.getElementById("lb-img").src = c.cover;
+    document.getElementById("lightbox").classList.add("open");
+  }
+  function closeCover() {
+    document.getElementById("lightbox").classList.remove("open");
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeCover();
+  });
+
+  // The address bar remembers where you are, so the browser Back button works.
+  // #1970s opens a decade, #1970 opens a year, nothing opens the 1960s.
+  function route() {
+    const h = decodeURIComponent(location.hash.replace("#", ""));
+    const decade = DECADES.find(function (d) { return d.name === h; });
+    if (decade) { showDecade(decade); return; }
+    if (h === "Annuals") { showYear("Annuals"); return; }
+    const year = parseInt(h, 10);
+    if (year) { showYear(year); } else { showDecade(DECADES[0]); }
+  }
+  window.addEventListener("hashchange", route);
+  route();
+</script>
+</body>
+</html>
