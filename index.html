@@ -20,6 +20,7 @@
 
   HOW TO ADD A NEW COVER
   1. Put the cover picture in the covers folder, for example covers/X-MEN068.jpg
+  2. Put the comic PDF in the comics folder, for example comics/X-MEN068.pdf
   3. Add one line to the ISSUES list below, copying the pattern of the lines already there.
 
   HOW TO ADD A NEW DECADE
@@ -155,6 +156,55 @@
     50%      { filter: drop-shadow(0 0 10px #7df9ff) drop-shadow(0 0 28px #00e5ff) drop-shadow(0 0 56px #0099ff); }
   }
 
+  /* ---------- Picture decade screen: Joe's background with year buttons ---------- */
+  #dstage-view {
+    display: none;
+    min-height: 100vh;
+    background: #000;
+    flex-direction: column;
+    align-items: center;
+    --btn-bg: #ffd800;
+    --btn-text: #050d3a;
+  }
+  .dstage {
+    position: relative;
+    background-position: center;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+  .year-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    padding: 18px 16px 6px;
+  }
+  /* Year buttons: dark blue box, bold yellow Times New Roman */
+  .yb {
+    width: 130px;
+    height: 54px;
+    border-radius: 10px;
+    border: 3px solid #ffd800;
+    background: linear-gradient(#0d1f6e, #050d3a);
+    color: #ffe600;
+    font: bold 30px "Times New Roman", Times, serif;
+    letter-spacing: 1px;
+    text-shadow: 2px 2px 0 #000;
+    box-shadow: 4px 6px 10px rgba(0,0,0,0.6);
+    cursor: pointer;
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .yb:hover, .yb:focus-visible {
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 10px #fff3a0) drop-shadow(0 0 20px #ffcc33);
+    outline: none;
+  }
+  /* Joe's blue decade title, laid on the picture where he placed it */
+  .dtitle { position: absolute; pointer-events: none; filter: drop-shadow(2px 3px 4px rgba(0,0,0,0.6)); }
+  .ann-title { height: 64px; display: block; }
+  .dstage .yb { position: absolute; width: auto; height: auto; padding: 0.15em 0.5em; font-size: clamp(14px, 2vw, 30px); }
+  #dstage-view .decade-bar { position: static; padding: 14px 0 20px; flex-wrap: wrap; }
+
   /* ---------- Year screen: cover grid ---------- */
   #year-view { display: none; min-height: 100vh; padding: 28px 40px 60px; }
   .top-bar {
@@ -268,6 +318,13 @@
   <div class="phone-buttons" id="phone-buttons"></div>
 </div>
 
+<!-- Picture decade screen -->
+<div id="dstage-view">
+  <div class="dstage" id="dstage"></div>
+  <div class="year-strip" id="year-strip"></div>
+  <div class="decade-bar" id="dstage-bar"></div>
+</div>
+
 <!-- Decade home screen -->
 <div id="menu">
   <div class="year-col" id="left-col"></div>
@@ -300,7 +357,7 @@
   // issue = the issue number
   // label = the text under the cover, like ISSUE 001 or GSX-MEN 001
   // cover = the picture file in the covers folder
-  // comic = the PDF name, kept for the PC version; this online version does not use it
+  // comic = the PDF file in the comics folder
   // ============================================================
   const ISSUES = [
     { year: 1963, issue: "001", label: "ISSUE 001", cover: "covers/X-MEN001.jpg", comic: "comics/X-MEN001.pdf" },
@@ -793,6 +850,8 @@
       name: "1960s",
       bg: "#802522", btnBg: "#c2d2e8", btnText: "#802522", btnHover: "#e3ecf8",
       art: "art/menu-art-1960s.jpg", artFit: "cover", artLabel: "Painted X-Men artwork",
+      titleImage: "art/title-1960s.png", titleSpot: [42, 83, 54],
+      bgImage: "art/bg-1960s.jpg", bgWidth: 731, bgHeight: 1023,
       left: [1963, 1964, 1965, 1966, 1967],
       right: [1968, 1969, null, null, null]
     },
@@ -800,6 +859,8 @@
       name: "1970s",
       bg: "#ffffff", btnBg: "#ed4228", btnText: "#fff100", btnHover: "#ff6347",
       art: "art/menu-art-1970s.jpg", artFit: "contain", artLabel: "Giant-Size X-Men cover",
+      titleImage: "art/title-1970s.png", titleSpot: [58.8, 85.5, 21],
+      bgImage: "art/bg-1970s.jpg", bgWidth: 1642, bgHeight: 983,
       left: [1970, 1971, 1972, 1973, 1974],
       right: [1975, 1976, 1977, 1978, 1979]
     },
@@ -807,6 +868,8 @@
       name: "1980s",
       bg: "#f0411d", btnBg: "#ebde26", btnText: "#0f0d09", btnHover: "#fff176",
       art: "art/menu-art-1980s.jpg", artFit: "cover", artLabel: "X-Men team poster",
+      titleImage: "art/title-1980s.png", titleSpot: [43, 87, 53],
+      bgImage: "art/bg-1980s.jpg", bgWidth: 663, bgHeight: 1035,
       left: [1980, 1981, 1982, 1983, 1984],
       right: [1985, 1986, 1987, 1988, 1989]
     },
@@ -814,6 +877,8 @@
       name: "1990s",
       bg: "#8dbedf", btnBg: "#f4be43", btnText: "#4f6ea9", btnHover: "#ffd56b",
       art: "art/menu-art-1990s.jpg", artFit: "cover", artLabel: "X-Men 1990s team artwork",
+      titleImage: "art/title-1990s.png", titleSpot: [42.7, 82.8, 54],
+      bgImage: "art/bg-1990s.jpg", bgWidth: 658, bgHeight: 1012,
       left: [1990, 1991, 1992, 1993, 1994],
       right: [1995, 1996, 1997, 1998, 1999]
     },
@@ -821,6 +886,8 @@
       name: "2000s",
       bg: "#21313b", btnBg: "#992458", btnText: "#4fb3d9", btnHover: "#b8336a",
       art: "art/menu-art-2000s.jpg", artFit: "contain", artLabel: "X-Men 2000s team artwork",
+      titleImage: "art/title-2000s.png", titleSpot: [51, 83, 40],
+      bgImage: "art/bg-2000s.jpg", bgWidth: 929, bgHeight: 934,
       left: [2000, 2001, 2002, 2003, 2004],
       right: [2005, null, null, null, null]
     }
@@ -854,8 +921,78 @@
     });
   }
 
+  // Fill a bar with Home, the decade buttons and Annuals
+  function fillDecadeBar(bar, d) {
+    bar.innerHTML = "";
+    const home = document.createElement("button");
+    home.className = "decade-btn";
+    home.textContent = "Home";
+    home.onclick = function () { location.hash = ""; };
+    bar.appendChild(home);
+    DECADES.forEach(function (other) {
+      const b = document.createElement("button");
+      b.className = "decade-btn" + (other === d ? " current" : "");
+      b.textContent = other.name;
+      b.onclick = function () { location.hash = other.name; };
+      bar.appendChild(b);
+    });
+    const ann = document.createElement("button");
+    ann.className = "decade-btn";
+    ann.textContent = "Annuals";
+    ann.onclick = function () { location.hash = "Annuals"; };
+    bar.appendChild(ann);
+  }
+
+  // Picture decade screen: Joe's background, with the year buttons
+  // either placed on the picture (yearSpots) or in a row under it
+  function showPictureDecade(d) {
+    const stage = document.getElementById("dstage");
+    const strip = document.getElementById("year-strip");
+    const years = d.left.concat(d.right).filter(function (y) { return y !== null; });
+    const spots = d.yearSpots || {};
+    const roomBelow = Object.keys(spots).length === years.length ? 80 : 190;
+    stage.style.backgroundImage = 'url("' + d.bgImage + '")';
+    stage.style.aspectRatio = d.bgWidth + " / " + d.bgHeight;
+    stage.style.width = "min(100vw, calc((100vh - " + roomBelow + "px) * " + (d.bgWidth / d.bgHeight) + "))";
+    stage.innerHTML = "";
+    strip.innerHTML = "";
+    if (d.titleImage) {
+      const ti = document.createElement("img");
+      ti.className = "dtitle";
+      ti.src = d.titleImage;
+      ti.alt = d.name;
+      ti.style.left = d.titleSpot[0] + "%";
+      ti.style.top = d.titleSpot[1] + "%";
+      ti.style.width = d.titleSpot[2] + "%";
+      stage.appendChild(ti);
+    }
+    years.forEach(function (y) {
+      const b = document.createElement("button");
+      b.className = "yb";
+      b.textContent = y;
+      b.onclick = function () { location.hash = y; };
+      if (spots[y]) {
+        b.style.left = spots[y][0] + "%";
+        b.style.top = spots[y][1] + "%";
+        stage.appendChild(b);
+      } else {
+        strip.appendChild(b);
+      }
+    });
+    fillDecadeBar(document.getElementById("dstage-bar"), d);
+    lastDecade = d;
+    document.getElementById("home").style.display = "none";
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("year-view").style.display = "none";
+    document.getElementById("dstage-view").style.display = "flex";
+    closeCover();
+    window.scrollTo(0, 0);
+  }
+
   // Show a decade home screen
   function showDecade(d) {
+    if (d.bgImage) { showPictureDecade(d); return; }
+    document.getElementById("dstage-view").style.display = "none";
     document.getElementById("home").style.display = "none";
     const menu = document.getElementById("menu");
     menu.style.setProperty("--menu-bg", d.bg);
@@ -930,6 +1067,7 @@
 
   // Show the front page
   function showHome() {
+    document.getElementById("dstage-view").style.display = "none";
     const stage = document.getElementById("stage");
     const phone = document.getElementById("phone-buttons");
     stage.innerHTML = '<img class="logo-glow" src="art/logo-glow.png" alt="">';
@@ -948,10 +1086,15 @@
 
   // Show one year's covers
   function showYear(year) {
+    document.getElementById("dstage-view").style.display = "none";
     document.getElementById("home").style.display = "none";
     document.getElementById("menu").style.display = "none";
     document.getElementById("year-view").style.display = "block";
-    document.getElementById("year-title").textContent = year;
+    if (year === "Annuals") {
+      document.getElementById("year-title").innerHTML = '<img class="ann-title" src="art/title-annuals.png" alt="Annuals">';
+    } else {
+      document.getElementById("year-title").textContent = year;
+    }
 
     // Back goes to the decade this year belongs to
     const d = (year === "Annuals") ? lastDecade : decadeOfYear(year);
